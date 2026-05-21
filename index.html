@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>나만의 3D 가상 오피스</title>
+  <meta name="description" content="프리미엄 인터랙티브 3D 가상 오피스 — 홀로그램 AI 비서, 실시간 시계, 네온 조명" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;600&display=swap" rel="stylesheet" />
+  <style>
+    /* ─── RESET & BASE ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --purple:    #8a2be2;
+      --purple-lt: #b44dff;
+      --cyan:      #00d4ff;
+      --cyan-dk:   #0099cc;
+      --gold:      #ffd700;
+      --bg:        #080812;
+      --surface:   #0d0d1f;
+      --text:      #e0e0ff;
+      --text-dim:  #7070a0;
+    }
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: 'Inter', sans-serif;
+      color: var(--text);
+      user-select: none;
+    }
+
+    /* ─── SCENE WRAPPER ────────────────────────────────────── */
+    #scene {
+      width: 100%; height: 100%;
+      position: relative;
+      overflow: hidden;
+      perspective: 900px;
+    }
+
+    /* ─── CITY SKYLINE CANVAS ──────────────────────────────── */
+    #skyline-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+    }
+
+    /* ─── STAR FIELD ───────────────────────────────────────── */
+    #star-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      opacity: 0.6;
+    }
+
+    /* ─── FLOOR ────────────────────────────────────────────── */
+    #floor {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 38%;
+      background: linear-gradient(to top, #03030a 0%, #0a0a1a 60%, transparent 100%);
+      transform: perspective(600px) rotateX(6deg);
+      transform-origin: bottom;
+      z-index: 1;
+    }
+    /* reflective grid lines */
+    #floor::after {
+      content: '';
+      position: absolute; inset: 0;
+      background-image:
+        repeating-linear-gradient(90deg, rgba(138,43,226,0.08) 0, rgba(138,43,226,0.08) 1px, transparent 1px, transparent 60px),
+        repeating-linear-gradient(0deg,  rgba(138,43,226,0.08) 0, rgba(138,43,226,0.08) 1px, transparent 1px, transparent 60px);
+      animation: grid-scroll 8s linear infinite;
+    }
+    @keyframes grid-scroll {
+      0%   { background-position: 0 0; }
+      100% { background-position: 0 60px; }
+    }
+
+    /* ─── AMBIENT FOG ──────────────────────────────────────── */
+    .fog {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.18;
+      z-index: 1;
+      animation: fog-drift 12s ease-in-out infinite alternate;
+    }
+    .fog.purple { width: 600px; height: 300px; background: var(--purple); top: 30%; left: -10%; }
+    .fog.cyan   { width: 500px; height: 250px; background: var(--cyan);   top: 40%; right: -5%; animation-delay: -6s; }
+    @keyframes fog-drift {
+      0%   { transform: translateX(0)   scale(1);   }
+      100% { transform: translateX(40px) scale(1.08); }
+    }
+
+    /* ─── DESK AREA ────────────────────────────────────────── */
+    #desk-area {
+      position: absolute;
+      bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 900px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 10;
+    }
+
+    /* Desk surface */
+    #desk {
+      width: 740px;
+      height: 22px;
+      background: linear-gradient(180deg, #1e1e3a 0%, #0d0d20 100%);
+      border-top: 3px solid rgba(138,43,226,0.5);
+      border-radius: 14px 14px 0 0;
+      box-shadow:
+        0 -6px 40px rgba(138,43,226,0.3),
+        0 -2px 10px rgba(0,212,255,0.15),
+        inset 0 1px 0 rgba(255,255,255,0.07);
+      position: relative;
+    }
+    #desk::before {
+      content: '';
+      position: absolute;
+      top: -3px; left: 40px; right: 40px; height: 3px;
+      background: linear-gradient(90deg, transparent, var(--purple-lt), var(--cyan), var(--purple-lt), transparent);
+      border-radius: 2px;
+      animation: desk-glow 3s ease-in-out infinite alternate;
+    }
+    @keyframes desk-glow {
+      0%   { opacity: 0.6; }
+      100% { opacity: 1; }
+    }
+
+    /* Desk legs */
+    #desk-legs {
+      width: 720px;
+      height: 80px;
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 30px;
+    }
+    .desk-leg {
+      width: 18px;
+      background: linear-gradient(180deg, #1a1a30 0%, #080810 100%);
+      border-radius: 0 0 8px 8px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.8);
+    }
+
+    /* ─── MONITORS ─────────────────────────────────────────── */
+    #monitors {
+      position: absolute;
+      bottom: 22px;
+      display: flex;
+      gap: 16px;
+      align-items: flex-end;
+    }
+
+    .monitor-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      transition: transform 0.3s ease;
+    }
+    .monitor-wrap:hover { transform: translateY(-6px) scale(1.03); }
+
+    .monitor-screen {
+      border-radius: 10px 10px 0 0;
+      border: 3px solid #1e1e3a;
+      position: relative;
+      overflow: hidden;
+      background: #000;
+      box-shadow: 0 0 30px rgba(0,212,255,0.2), 0 0 8px rgba(138,43,226,0.3);
+    }
+    .monitor-screen::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .monitor-stand {
+      width: 6px; height: 22px;
+      background: #0f0f20;
+      border-radius: 0 0 3px 3px;
+    }
+    .monitor-base {
+      height: 5px; border-radius: 3px;
+      background: linear-gradient(90deg, #0f0f20, #1a1a35, #0f0f20);
+    }
+
+    /* Left – small 4:3-ish side monitor */
+    .monitor-left .monitor-screen { width: 200px; height: 140px; }
+    .monitor-left .monitor-base   { width: 90px; }
+
+    /* Center – ultra-wide main monitor */
+    .monitor-center .monitor-screen { width: 360px; height: 210px; }
+    .monitor-center .monitor-base   { width: 160px; }
+    .monitor-center .monitor-screen { box-shadow: 0 0 50px rgba(0,212,255,0.35), 0 0 15px rgba(138,43,226,0.4); }
+
+    /* Right – same as left */
+    .monitor-right .monitor-screen { width: 200px; height: 140px; }
+    .monitor-right .monitor-base   { width: 90px; }
+
+    /* ─── SCREEN CONTENTS ──────────────────────────────────── */
+    .screen-content {
+      width: 100%; height: 100%;
+      padding: 10px;
+      font-family: 'Orbitron', monospace;
+      font-size: 8px;
+      color: var(--cyan);
+      overflow: hidden;
+    }
+
+    /* Center monitor — clock + AI chat */
+    #center-screen {
+      background: linear-gradient(160deg, #060614 0%, #0a0a20 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 18px;
+    }
+    #live-clock {
+      font-size: 38px;
+      font-weight: 900;
+      letter-spacing: 4px;
+      background: linear-gradient(90deg, var(--cyan), var(--purple-lt));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+      text-shadow: none;
+      filter: drop-shadow(0 0 10px rgba(0,212,255,0.5));
+    }
+    #live-date {
+      font-size: 9px;
+      color: var(--text-dim);
+      letter-spacing: 2px;
+      margin-top: 4px;
+      font-family: 'Inter', sans-serif;
+    }
+    #ai-chat-box {
+      margin-top: 10px;
+      width: 100%;
+      flex: 1;
+      background: rgba(138,43,226,0.07);
+      border: 1px solid rgba(138,43,226,0.3);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 9px;
+      font-family: 'Inter', sans-serif;
+      color: #c0c0e0;
+      overflow: hidden;
+      position: relative;
+    }
+    .chat-line {
+      margin-bottom: 5px;
+      display: flex;
+      gap: 6px;
+      opacity: 0;
+      transform: translateY(8px);
+      animation: chat-appear 0.4s forwards;
+    }
+    .chat-line .label {
+      font-weight: 600;
+      min-width: 32px;
+    }
+    .chat-line.ai   .label { color: var(--purple-lt); }
+    .chat-line.user .label { color: var(--cyan); }
+    @keyframes chat-appear {
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .cursor-blink {
+      display: inline-block;
+      width: 6px; height: 11px;
+      background: var(--cyan);
+      margin-left: 2px;
+      border-radius: 1px;
+      animation: blink 1s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* Left monitor — metrics */
+    #left-screen {
+      background: #030310;
+      font-size: 7.5px;
+      padding: 8px;
+    }
+    .metric-title {
+      font-size: 7px;
+      color: var(--text-dim);
+      letter-spacing: 1.5px;
+      margin-bottom: 6px;
+    }
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .bar-label { width: 38px; color: #8080a0; font-size: 6.5px; }
+    .bar-track {
+      flex: 1;
+      height: 5px;
+      background: #0d0d20;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      animation: bar-load 1.5s ease forwards;
+    }
+    @keyframes bar-load { from { width: 0; } }
+    .bar-fill.green  { background: linear-gradient(90deg, #00c896, #00ff99); }
+    .bar-fill.yellow { background: linear-gradient(90deg, #f0a500, #ffd700); }
+    .bar-fill.red    { background: linear-gradient(90deg, #cc2244, #ff4466); }
+    .bar-fill.cyan   { background: linear-gradient(90deg, var(--cyan-dk), var(--cyan)); }
+    .bar-val { color: var(--cyan); font-size: 6.5px; width: 22px; text-align: right; }
+
+    .sparkline {
+      margin-top: 8px;
+      width: 100%; height: 40px;
+    }
+
+    /* Right monitor — email / tasks */
+    #right-screen {
+      background: #030310;
+      padding: 8px;
+    }
+    .email-item {
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      font-size: 7px;
+      color: #8080a0;
+      display: flex;
+      gap: 5px;
+      align-items: flex-start;
+    }
+    .email-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      margin-top: 1px;
+      flex-shrink: 0;
+    }
+    .email-dot.unread { background: var(--purple-lt); box-shadow: 0 0 5px var(--purple); }
+    .email-dot.read   { background: #30304a; }
+    .email-sender  { color: #d0d0f0; font-weight: 600; display: block; margin-bottom: 1px; }
+    .email-preview { color: #6060809f; }
+
+    /* ─── KEYBOARD ─────────────────────────────────────────── */
+    #keyboard {
+      position: absolute;
+      bottom: 4px;
+      width: 310px;
+      height: 80px;
+      background: linear-gradient(180deg, #10102a, #080818);
+      border-radius: 10px;
+      border: 1px solid rgba(138,43,226,0.2);
+      box-shadow: 0 0 20px rgba(138,43,226,0.15), 0 5px 20px rgba(0,0,0,0.7);
+      overflow: hidden;
+      cursor: pointer;
+    }
+    #keyboard-canvas { width: 100%; height: 100%; }
+
+    /* ─── MOUSE ────────────────────────────────────────────── */
+    #mouse {
+      position: absolute;
+      bottom: 8px;
+      right: 175px;
+      width: 36px;
+      height: 56px;
+      background: linear-gradient(160deg, #141428 0%, #0a0a18 100%);
+      border-radius: 50% 50% 40% 40%;
+      border: 1px solid rgba(138,43,226,0.25);
+      box-shadow: 0 0 15px rgba(138,43,226,0.2), 0 5px 15px rgba(0,0,0,0.7);
+      display: flex;
+      justify-content: center;
+      padding-top: 8px;
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    #mouse:hover { transform: scale(1.08); }
+    #mouse::before {
+      content: '';
+      width: 1px; height: 18px;
+      background: rgba(0,212,255,0.4);
+      border-radius: 1px;
+    }
+    #mouse::after {
+      content: '';
+      position: absolute;
+      top: 8px; left: 50%; transform: translateX(-50%);
+      width: 22px; height: 1px;
+      background: rgba(138,43,226,0.4);
+    }
+
+    /* ─── COFFEE MUG ───────────────────────────────────────── */
+    #coffee {
+      position: absolute;
+      bottom: 24px;
+      right: 120px;
+      cursor: pointer;
+    }
+    .mug-body {
+      width: 34px; height: 36px;
+      background: linear-gradient(180deg, #1a1a32 0%, #0d0d20 100%);
+      border-radius: 3px 3px 8px 8px;
+      border: 1.5px solid rgba(138,43,226,0.3);
+      position: relative;
+      overflow: hidden;
+    }
+    .mug-body::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 8px;
+      background: linear-gradient(180deg, #3d1a00 0%, #1a0800 100%);
+    }
+    .mug-handle {
+      position: absolute;
+      right: -12px; top: 8px;
+      width: 14px; height: 18px;
+      border: 2px solid rgba(138,43,226,0.3);
+      border-radius: 0 8px 8px 0;
+    }
+    .steam {
+      position: absolute;
+      bottom: 100%;
+      width: 4px;
+      background: linear-gradient(to top, rgba(200,200,255,0.3), transparent);
+      border-radius: 2px;
+      animation: steam-rise 2s ease-in-out infinite;
+    }
+    .steam:nth-child(1) { left: 6px;  height: 14px; animation-delay: 0s; }
+    .steam:nth-child(2) { left: 14px; height: 18px; animation-delay: 0.4s; }
+    .steam:nth-child(3) { left: 22px; height: 12px; animation-delay: 0.8s; }
+    @keyframes steam-rise {
+      0%   { transform: translateY(0)   scaleX(1)   ; opacity: 0.5; }
+      50%  { transform: translateY(-8px) scaleX(1.3); opacity: 0.3; }
+      100% { transform: translateY(-16px) scaleX(0.8); opacity: 0; }
+    }
+
+    /* ─── HOLOGRAM AI ASSISTANT ────────────────────────────── */
+    #hologram-wrap {
+      position: absolute;
+      bottom: 22px;
+      right: 70px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      z-index: 15;
+    }
+    #holo-base {
+      width: 80px; height: 10px;
+      background: linear-gradient(90deg, transparent, var(--purple), var(--cyan), var(--purple), transparent);
+      border-radius: 50%;
+      box-shadow: 0 0 25px rgba(138,43,226,0.8), 0 0 60px rgba(138,43,226,0.3);
+      animation: base-pulse 2s ease-in-out infinite;
+    }
+    @keyframes base-pulse {
+      0%, 100% { box-shadow: 0 0 25px rgba(138,43,226,0.8), 0 0 60px rgba(138,43,226,0.3); }
+      50%       { box-shadow: 0 0 40px rgba(138,43,226,1),   0 0 90px rgba(138,43,226,0.5); }
+    }
+    #holo-body {
+      width: 60px; height: 130px;
+      background: linear-gradient(to top,
+        rgba(138,43,226,0.9) 0%,
+        rgba(100,20,200,0.6) 40%,
+        rgba(0,212,255,0.3)  80%,
+        transparent 100%);
+      border-radius: 50% 50% 30% 30%;
+      position: relative;
+      animation: holo-float 4s ease-in-out infinite, holo-flicker 3s ease-in-out infinite alternate;
+      filter: drop-shadow(0 0 20px rgba(138,43,226,0.8));
+    }
+    @keyframes holo-float {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-12px); }
+    }
+    @keyframes holo-flicker {
+      0%,100% { opacity: 0.85; }
+      30%      { opacity: 0.95; }
+      60%      { opacity: 0.80; }
+      80%      { opacity: 1; }
+    }
+    /* scan lines on hologram */
+    #holo-body::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(255,255,255,0.04) 0,
+        rgba(255,255,255,0.04) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+      border-radius: inherit;
+    }
+    /* face glow */
+    #holo-body::after {
+      content: '';
+      position: absolute;
+      top: 22%; left: 50%; transform: translateX(-50%);
+      width: 30px; height: 30px;
+      background: radial-gradient(circle, rgba(0,212,255,0.8), transparent 70%);
+      border-radius: 50%;
+      animation: face-pulse 2s ease-in-out infinite alternate;
+    }
+    @keyframes face-pulse {
+      0%   { opacity: 0.7; transform: translateX(-50%) scale(1); }
+      100% { opacity: 1;   transform: translateX(-50%) scale(1.15); }
+    }
+
+    #holo-ring {
+      position: absolute;
+      bottom: -6px; left: 50%; transform: translateX(-50%);
+      width: 80px; height: 16px;
+      border: 2px solid rgba(138,43,226,0.4);
+      border-radius: 50%;
+      animation: ring-spin 6s linear infinite;
+    }
+    @keyframes ring-spin {
+      from { transform: translateX(-50%) rotateX(70deg) rotate(0deg); }
+      to   { transform: translateX(-50%) rotateX(70deg) rotate(360deg); }
+    }
+
+    #holo-label {
+      margin-top: 8px;
+      font-family: 'Orbitron', monospace;
+      font-size: 9px;
+      color: var(--purple-lt);
+      letter-spacing: 2px;
+      text-shadow: 0 0 10px var(--purple);
+      animation: holo-flicker 3s ease-in-out infinite alternate;
+    }
+
+    /* ─── SPEECH BUBBLE ────────────────────────────────────── */
+    #speech-bubble {
+      position: absolute;
+      bottom: 170px; right: 100px;
+      background: rgba(10,10,30,0.92);
+      border: 1px solid rgba(138,43,226,0.5);
+      border-radius: 12px 12px 0 12px;
+      padding: 10px 14px;
+      width: 210px;
+      font-size: 11px;
+      color: #d0d0f0;
+      box-shadow: 0 0 30px rgba(138,43,226,0.3);
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      transform: translateY(10px) scale(0.95);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      z-index: 20;
+      pointer-events: none;
+    }
+    #speech-bubble.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    #speech-bubble .bubble-header {
+      font-family: 'Orbitron', monospace;
+      font-size: 8px;
+      color: var(--purple-lt);
+      letter-spacing: 1.5px;
+      margin-bottom: 6px;
+    }
+    #speech-bubble #bubble-text { line-height: 1.6; }
+
+    /* ─── BOOKSHELF ────────────────────────────────────────── */
+    #bookshelf {
+      position: absolute;
+      bottom: 22px; left: 55px;
+      display: flex;
+      gap: 3px;
+      align-items: flex-end;
+      z-index: 8;
+    }
+    .book {
+      width: 14px;
+      border-radius: 2px 2px 0 0;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+      box-shadow: 2px 0 8px rgba(0,0,0,0.5);
+    }
+    .book:hover { transform: translateY(-6px); }
+
+    /* ─── PLANT ────────────────────────────────────────────── */
+    #plant {
+      position: absolute;
+      bottom: 22px; left: 8px;
+      cursor: pointer;
+      z-index: 8;
+    }
+    .plant-pot {
+      width: 28px; height: 20px;
+      background: linear-gradient(180deg, #3a2010, #1a0e08);
+      border-radius: 2px 2px 6px 6px;
+      border: 1px solid #4a2a14;
+    }
+    .plant-stem {
+      width: 3px; height: 30px;
+      background: #1a4a14;
+      margin: 0 auto;
+      border-radius: 2px;
+    }
+    .plant-leaf {
+      width: 22px; height: 14px;
+      background: radial-gradient(ellipse, #2a8a20 40%, #1a5a14 100%);
+      border-radius: 50%;
+      position: absolute;
+      animation: leaf-sway 5s ease-in-out infinite;
+    }
+    .plant-leaf.l1 { bottom: 50%; left: -8px;  transform: rotate(-30deg); }
+    .plant-leaf.l2 { bottom: 55%; left: 10px;  transform: rotate(20deg);  animation-delay: 0.8s; }
+    .plant-leaf.l3 { bottom: 65%; left: -4px;  transform: rotate(-15deg); animation-delay: 1.6s; }
+    @keyframes leaf-sway {
+      0%,100% { transform-origin: bottom; }
+      50% { transform-origin: bottom; filter: hue-rotate(10deg); }
+    }
+
+    /* ─── WINDOW (left side) ───────────────────────────────── */
+    #window-wrap {
+      position: absolute;
+      left: 4%; top: 8%;
+      width: 160px; height: 220px;
+      z-index: 3;
+    }
+    .window-frame {
+      width: 100%; height: 100%;
+      border: 3px solid #1a1a30;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 0 30px rgba(138,43,226,0.2), inset 0 0 40px rgba(0,0,0,0.5);
+      position: relative;
+      background: linear-gradient(160deg, #0a0a1a, #050510);
+    }
+    .window-frame::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(160deg, rgba(0,212,255,0.05), transparent);
+    }
+    /* cross bars */
+    .window-frame::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 50%; transform: translateX(-50%);
+      width: 3px; height: 100%;
+      background: rgba(26,26,48,0.9);
+    }
+    .window-h-bar {
+      position: absolute;
+      left: 0; right: 0;
+      top: 50%; transform: translateY(-50%);
+      height: 3px;
+      background: rgba(26,26,48,0.9);
+      z-index: 1;
+    }
+    #window-city-canvas {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+    }
+
+    /* ─── NOTIFICATION TOAST ───────────────────────────────── */
+    #toast {
+      position: fixed;
+      top: 24px; right: 24px;
+      background: rgba(10,10,30,0.92);
+      border: 1px solid rgba(138,43,226,0.5);
+      border-radius: 12px;
+      padding: 14px 18px;
+      width: 260px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 0 30px rgba(138,43,226,0.3);
+      transform: translateX(120%);
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 100;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    #toast.show { transform: translateX(0); }
+    .toast-icon {
+      font-size: 22px;
+      line-height: 1;
+    }
+    .toast-body .toast-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 10px;
+      color: var(--purple-lt);
+      letter-spacing: 1.5px;
+      margin-bottom: 4px;
+    }
+    .toast-body .toast-msg {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    /* ─── HUD OVERLAY ──────────────────────────────────────── */
+    #hud {
+      position: fixed;
+      top: 20px; left: 20px;
+      z-index: 50;
+    }
+    .hud-panel {
+      background: rgba(8,8,24,0.75);
+      border: 1px solid rgba(138,43,226,0.3);
+      border-radius: 10px;
+      padding: 10px 14px;
+      backdrop-filter: blur(12px);
+      margin-bottom: 10px;
+      min-width: 140px;
+    }
+    .hud-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 8px;
+      color: var(--text-dim);
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+    .hud-stat {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      gap: 14px;
+    }
+    .hud-stat-label { font-size: 10px; color: var(--text-dim); }
+    .hud-stat-val   { font-family: 'Orbitron', monospace; font-size: 11px; color: var(--cyan); }
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #00c896;
+      box-shadow: 0 0 8px #00c896;
+      animation: dot-pulse 2s ease-in-out infinite;
+    }
+    @keyframes dot-pulse {
+      0%,100% { opacity: 1; }
+      50%      { opacity: 0.5; }
+    }
+
+    /* ─── PARTICLES ────────────────────────────────────────── */
+    #particle-canvas {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    /* ─── AMBIENT LIGHT RAYS ───────────────────────────────── */
+    .light-ray {
+      position: absolute;
+      top: 0;
+      width: 2px;
+      background: linear-gradient(180deg, rgba(138,43,226,0.12), transparent);
+      transform-origin: top center;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* ─── TOOLTIP ──────────────────────────────────────────── */
+    .tooltip {
+      position: fixed;
+      background: rgba(8,8,24,0.9);
+      border: 1px solid rgba(138,43,226,0.4);
+      color: var(--text-dim);
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+      z-index: 200;
+      backdrop-filter: blur(8px);
+    }
+    .tooltip.show { opacity: 1; }
+
+    /* ─── RESPONSIVE ───────────────────────────────────────── */
+    @media (max-width: 960px) {
+      #desk-area { width: 98%; }
+      #desk { width: 95%; }
+      .monitor-center .monitor-screen { width: 280px; height: 165px; }
+      .monitor-left  .monitor-screen,
+      .monitor-right .monitor-screen { width: 150px; height: 105px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ──────── SCENE ──────── -->
+<div id="scene">
+  <canvas id="star-canvas"></canvas>
+  <canvas id="skyline-canvas"></canvas>
+
+  <!-- ambient fog blobs -->
+  <div class="fog purple"></div>
+  <div class="fog cyan"></div>
+
+  <!-- light rays -->
+  <div class="light-ray" style="left:30%;height:60%;transform:rotate(-8deg)"></div>
+  <div class="light-ray" style="left:50%;height:70%"></div>
+  <div class="light-ray" style="left:70%;height:55%;transform:rotate(6deg)"></div>
+
+  <!-- window left -->
+  <div id="window-wrap">
+    <div class="window-frame">
+      <div class="window-h-bar"></div>
+      <canvas id="window-city-canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- particle canvas -->
+  <canvas id="particle-canvas"></canvas>
+
+  <!-- FLOOR -->
+  <div id="floor"></div>
+
+  <!-- DESK AREA -->
+  <div id="desk-area">
+
+    <!-- monitors above desk -->
+    <div id="monitors">
+      <!-- Left monitor -->
+      <div class="monitor-wrap monitor-left" id="mon-left" title="시스템 메트릭">
+        <div class="monitor-screen">
+          <div class="screen-content" id="left-screen">
+            <div class="metric-title">SYS METRICS</div>
+            <div class="bar-row">
+              <span class="bar-label">CPU</span>
+              <div class="bar-track"><div class="bar-fill cyan"  style="width:72%"></div></div>
+              <span class="bar-val">72%</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">RAM</span>
+              <div class="bar-track"><div class="bar-fill green" style="width:54%"></div></div>
+              <span class="bar-val">54%</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">GPU</span>
+              <div class="bar-track"><div class="bar-fill yellow" style="width:89%"></div></div>
+              <span class="bar-val">89%</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">NET</span>
+              <div class="bar-track"><div class="bar-fill red" style="width:33%"></div></div>
+              <span class="bar-val">33%</span>
+            </div>
+            <canvas class="sparkline" id="sparkline-canvas"></canvas>
+          </div>
+        </div>
+        <div class="monitor-stand"></div>
+        <div class="monitor-base"></div>
+      </div>
+
+      <!-- Center monitor -->
+      <div class="monitor-wrap monitor-center" id="mon-center">
+        <div class="monitor-screen">
+          <div id="center-screen">
+            <div id="live-clock">00:00:00</div>
+            <div id="live-date">2026 / 01 / 01 · WED</div>
+            <div id="ai-chat-box">
+              <!-- filled by JS -->
+            </div>
+          </div>
+        </div>
+        <div class="monitor-stand"></div>
+        <div class="monitor-base"></div>
+      </div>
+
+      <!-- Right monitor -->
+      <div class="monitor-wrap monitor-right" id="mon-right" title="받은 편지함">
+        <div class="monitor-screen">
+          <div class="screen-content" id="right-screen">
+            <div class="metric-title">INBOX</div>
+          </div>
+        </div>
+        <div class="monitor-stand"></div>
+        <div class="monitor-base"></div>
+      </div>
+    </div>
+
+    <!-- desk surface -->
+    <div id="desk">
+      <!-- keyboard -->
+      <div id="keyboard" style="position:absolute;bottom:4px;left:50%;transform:translateX(-50%)">
+        <canvas id="keyboard-canvas"></canvas>
+      </div>
+      <!-- mouse -->
+      <div id="mouse"></div>
+      <!-- coffee -->
+      <div id="coffee" style="position:absolute;bottom:4px;right:60px">
+        <div class="mug-body">
+          <div class="steam"></div>
+          <div class="steam"></div>
+          <div class="steam"></div>
+          <div class="mug-handle"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- desk legs -->
+    <div id="desk-legs">
+      <div class="desk-leg"></div>
+      <div class="desk-leg"></div>
+    </div>
+  </div>
+
+  <!-- bookshelf -->
+  <div id="bookshelf"></div>
+
+  <!-- plant -->
+  <div id="plant">
+    <div style="position:relative">
+      <div class="plant-stem"></div>
+      <div class="plant-leaf l1"></div>
+      <div class="plant-leaf l2"></div>
+      <div class="plant-leaf l3"></div>
+    </div>
+    <div class="plant-pot"></div>
+  </div>
+
+  <!-- hologram AI -->
+  <div id="hologram-wrap">
+    <div id="holo-body">
+      <div id="holo-ring"></div>
+    </div>
+    <div id="holo-base"></div>
+    <div id="holo-label">A · I</div>
+  </div>
+
+  <!-- speech bubble -->
+  <div id="speech-bubble">
+    <div class="bubble-header">◈ AI ASSISTANT</div>
+    <div id="bubble-text">안녕하세요, 사장님! 오늘 일정을 알려드릴게요.</div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-panel">
+      <div class="hud-title">◈ OFFICE STATUS</div>
+      <div class="hud-stat">
+        <span class="hud-stat-label">상태</span>
+        <span class="hud-stat-val" style="display:flex;align-items:center;gap:6px">
+          <span class="status-dot"></span>온라인
+        </span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-stat-label">온도</span>
+        <span class="hud-stat-val" id="hud-temp">22°C</span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-stat-label">생산성</span>
+        <span class="hud-stat-val" id="hud-prod">94%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- notification toast -->
+  <div id="toast">
+    <div class="toast-icon">🔔</div>
+    <div class="toast-body">
+      <div class="toast-title">NEW MESSAGE</div>
+      <div class="toast-msg" id="toast-msg">AI 비서에게 새 메시지가 도착했습니다.</div>
+    </div>
+  </div>
+
+  <!-- tooltip -->
+  <div class="tooltip" id="tooltip"></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  UTILITIES
+// ═══════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const qs = sel => document.querySelector(sel);
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (lo, hi) => Math.random() * (hi - lo) + lo;
+const randInt = (lo, hi) => Math.floor(rand(lo, hi));
+
+// ═══════════════════════════════════════════════════════
+//  LIVE CLOCK
+// ═══════════════════════════════════════════════════════
+const days = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  $('live-clock').textContent = `${h}:${m}:${s}`;
+  const y = now.getFullYear();
+  const mo = String(now.getMonth()+1).padStart(2,'0');
+  const d = String(now.getDate()).padStart(2,'0');
+  const wd = days[now.getDay()];
+  $('live-date').textContent = `${y} / ${mo} / ${d}  ·  ${wd}`;
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// ═══════════════════════════════════════════════════════
+//  STAR FIELD
+// ═══════════════════════════════════════════════════════
+(function initStars() {
+  const cvs = $('star-canvas');
+  const ctx = cvs.getContext('2d');
+  let W, H, stars = [];
+
+  function resize() {
+    W = cvs.width  = window.innerWidth;
+    H = cvs.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  for (let i = 0; i < 200; i++) {
+    stars.push({ x: rand(0,1), y: rand(0,0.6), r: rand(0.4,1.6), a: rand(0.2,1), speed: rand(0.0003, 0.001) });
+  }
+
+  function draw() {
+    ctx.clearRect(0,0,W,H);
+    for (const s of stars) {
+      s.a += s.speed * (Math.random() > 0.5 ? 1 : -1);
+      s.a = Math.max(0.1, Math.min(1, s.a));
+      ctx.globalAlpha = s.a;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ═══════════════════════════════════════════════════════
+//  CITY SKYLINE  (main background)
+// ═══════════════════════════════════════════════════════
+(function initSkyline() {
+  const cvs = $('skyline-canvas');
+  const ctx = cvs.getContext('2d');
+  let W, H;
+
+  function resize() {
+    W = cvs.width  = window.innerWidth;
+    H = cvs.height = window.innerHeight;
+    drawSkyline();
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Generate building data once
+  const buildings = [];
+  for (let i = 0; i < 60; i++) {
+    const bw = rand(30, 90);
+    buildings.push({
+      x: rand(0, 1.1),
+      w: bw,
+      h: rand(0.08, 0.38),
+      layer: Math.random() < 0.4 ? 0 : 1, // 0=far 1=near
+      windows: [],
+    });
+  }
+  // pre-generate windows for each building
+  buildings.forEach(b => {
+    const cols = Math.floor(b.w / 14);
+    const rows = 20;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        b.windows.push({ r, c, lit: Math.random() < 0.6 });
+      }
+    }
+  });
+
+  // Occasionally toggle lights
+  setInterval(() => {
+    buildings.forEach(b => {
+      b.windows.forEach(w => { if (Math.random() < 0.015) w.lit = !w.lit; });
+    });
+  }, 800);
+
+  function drawSkyline() {
+    ctx.clearRect(0,0,W,H);
+
+    // Sky gradient
+    const sky = ctx.createLinearGradient(0,0,0,H);
+    sky.addColorStop(0,   '#01010d');
+    sky.addColorStop(0.5, '#04041a');
+    sky.addColorStop(1,   '#0a0820');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0,0,W,H);
+
+    // Moon
+    ctx.save();
+    ctx.globalAlpha = 0.6;
+    const mg = ctx.createRadialGradient(W*0.82, H*0.1, 4, W*0.82, H*0.1, 50);
+    mg.addColorStop(0, '#fffff0');
+    mg.addColorStop(0.3, '#e8e8cc');
+    mg.addColorStop(1, 'transparent');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(W*0.82, H*0.1, 50, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+
+    // Sort: far first
+    const sorted = [...buildings].sort((a,b) => a.layer - b.layer);
+
+    for (const b of sorted) {
+      const bx = b.x * W;
+      const bh = b.h * H;
+      const by = H * 0.58 - bh;
+
+      const alpha = b.layer === 0 ? 0.55 : 0.85;
+      const baseColor = b.layer === 0 ? '#080818' : '#0a0a20';
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = baseColor;
+      ctx.fillRect(bx, by, b.w, bh + H*0.45);
+
+      // Windows
+      const ww = 7, wh = 6, gap = 7;
+      const cols = Math.floor(b.w / (ww + gap));
+      b.windows.forEach(win => {
+        if (win.c >= cols) return;
+        const wx = bx + win.c * (ww + gap) + 5;
+        const wy = by + win.r * (wh + gap) + 6;
+        if (wy > H * 0.58) return;
+        if (win.lit) {
+          ctx.globalAlpha = alpha * rand(0.5, 1.0);
+          // random warm/cool window
+          const hue = Math.random() < 0.4 ? '#fff3a0' : '#a0d0ff';
+          ctx.fillStyle = hue;
+          ctx.fillRect(wx, wy, ww, wh);
+        }
+      });
+      ctx.restore();
+    }
+
+    // Ground fog / glow
+    const fog = ctx.createLinearGradient(0, H*0.5, 0, H);
+    fog.addColorStop(0, 'transparent');
+    fog.addColorStop(0.3, 'rgba(138,43,226,0.06)');
+    fog.addColorStop(1, 'rgba(8,8,24,0.9)');
+    ctx.fillStyle = fog;
+    ctx.fillRect(0, H*0.45, W, H*0.55);
+  }
+
+  // Animate (window lights)
+  function animate() {
+    drawSkyline();
+    setTimeout(() => requestAnimationFrame(animate), 800);
+  }
+  animate();
+})();
+
+// ═══════════════════════════════════════════════════════
+//  WINDOW CITY (small window left)
+// ═══════════════════════════════════════════════════════
+(function initWindowCity() {
+  const cvs = $('window-city-canvas');
+  const ctx = cvs.getContext('2d');
+  cvs.width = 160; cvs.height = 220;
+  const W = cvs.width, H = cvs.height;
+
+  const blgs = [];
+  for (let i = 0; i < 18; i++) {
+    blgs.push({ x: rand(0,W), w: rand(16,40), h: rand(30,130), wins: [] });
+  }
+  blgs.forEach(b => {
+    const rows = 15, cols = Math.floor(b.w/10);
+    for (let r=0;r<rows;r++) for(let c=0;c<cols;c++) {
+      b.wins.push({ r, c, lit: Math.random()<0.5 });
+    }
+  });
+  setInterval(() => blgs.forEach(b => b.wins.forEach(w => { if(Math.random()<0.02) w.lit=!w.lit; })), 600);
+
+  function draw() {
+    ctx.clearRect(0,0,W,H);
+    const sg = ctx.createLinearGradient(0,0,0,H);
+    sg.addColorStop(0,'#01010a'); sg.addColorStop(1,'#040412');
+    ctx.fillStyle = sg; ctx.fillRect(0,0,W,H);
+
+    // Moon
+    ctx.save(); ctx.globalAlpha=0.5;
+    const mg=ctx.createRadialGradient(W*0.8,H*0.12,3,W*0.8,H*0.12,20);
+    mg.addColorStop(0,'#fffff0'); mg.addColorStop(1,'transparent');
+    ctx.fillStyle=mg; ctx.beginPath(); ctx.arc(W*0.8,H*0.12,20,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    blgs.forEach(b => {
+      const by = H*0.65 - b.h;
+      ctx.fillStyle='#060618'; ctx.fillRect(b.x, by, b.w, b.h + H);
+      b.wins.forEach(w => {
+        if(w.c >= Math.floor(b.w/10)) return;
+        const wx = b.x + w.c*10 + 2, wy = by + w.r*9 + 4;
+        if(wy > H*0.66) return;
+        if(w.lit) {
+          ctx.globalAlpha = rand(0.5,1);
+          ctx.fillStyle = Math.random()<0.4 ? '#ffe080' : '#80c0ff';
+          ctx.fillRect(wx, wy, 6, 5);
+          ctx.globalAlpha=1;
+        }
+      });
+    });
+
+    const fog=ctx.createLinearGradient(0,H*0.55,0,H);
+    fog.addColorStop(0,'transparent'); fog.addColorStop(1,'rgba(4,4,20,0.95)');
+    ctx.fillStyle=fog; ctx.fillRect(0,H*0.5,W,H*0.5);
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ═══════════════════════════════════════════════════════
+//  SPARKLINE (left monitor)
+// ═══════════════════════════════════════════════════════
+(function initSparkline() {
+  const cvs = $('sparkline-canvas');
+  const ctx = cvs.getContext('2d');
+  const pts = Array.from({length:30}, () => rand(20,80));
+
+  function resize() {
+    cvs.width  = cvs.offsetWidth;
+    cvs.height = cvs.offsetHeight;
+  }
+  resize();
+
+  function draw() {
+    const W = cvs.width, H = cvs.height;
+    ctx.clearRect(0,0,W,H);
+    pts.shift(); pts.push(rand(20,80));
+
+    ctx.beginPath();
+    ctx.strokeStyle = '#00d4ff';
+    ctx.lineWidth   = 1.5;
+    ctx.shadowColor = '#00d4ff';
+    ctx.shadowBlur  = 6;
+    pts.forEach((v,i) => {
+      const x = (i / (pts.length-1)) * W;
+      const y = H - (v/100)*H;
+      i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+
+    // fill area
+    ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath();
+    const grad = ctx.createLinearGradient(0,0,0,H);
+    grad.addColorStop(0,'rgba(0,212,255,0.15)');
+    grad.addColorStop(1,'transparent');
+    ctx.fillStyle = grad;
+    ctx.shadowBlur = 0;
+    ctx.fill();
+  }
+  setInterval(draw, 100);
+})();
+
+// ═══════════════════════════════════════════════════════
+//  KEYBOARD RGB CANVAS
+// ═══════════════════════════════════════════════════════
+(function initKeyboard() {
+  const cvs = $('keyboard-canvas');
+  const ctx = cvs.getContext('2d');
+
+  function resize() {
+    cvs.width  = cvs.offsetWidth  || 310;
+    cvs.height = cvs.offsetHeight || 80;
+  }
+  resize();
+
+  const ROWS = [
+    [14,14,14,14,14,14,14,14,14,14,14,14,14],
+    [20,14,14,14,14,14,14,14,14,14,14,14,16],
+    [22,14,14,14,14,14,14,14,14,14,14,20],
+    [28,14,14,14,14,14,14,14,14,14,26],
+    [40,80,40],
+  ];
+  let hue = 0;
+
+  function draw() {
+    const W = cvs.width, H = cvs.height;
+    ctx.clearRect(0,0,W,H);
+    hue = (hue + 0.8) % 360;
+
+    const rowH = (H - 14) / ROWS.length;
+    let y = 7;
+
+    ROWS.forEach((row, ri) => {
+      const totalW = row.reduce((a,b) => a+b+2, -2);
+      let x = (W - totalW) / 2;
+      row.forEach((kw, ki) => {
+        const h = (hue + ri*30 + ki*10) % 360;
+        ctx.fillStyle = `hsla(${h},70%,55%,0.35)`;
+        ctx.strokeStyle = `hsla(${h},80%,65%,0.6)`;
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.roundRect(x, y, kw, rowH-3, 2);
+        ctx.fill(); ctx.stroke();
+        x += kw + 2;
+      });
+      y += rowH;
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ═══════════════════════════════════════════════════════
+//  PARTICLES
+// ═══════════════════════════════════════════════════════
+(function initParticles() {
+  const cvs = $('particle-canvas');
+  const ctx = cvs.getContext('2d');
+  let W, H;
+  const particles = [];
+
+  function resize() { W = cvs.width = window.innerWidth; H = cvs.height = window.innerHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+
+  for (let i = 0; i < 60; i++) spawnParticle();
+
+  function spawnParticle() {
+    particles.push({
+      x: rand(0, window.innerWidth),
+      y: rand(window.innerHeight * 0.3, window.innerHeight * 0.7),
+      vx: rand(-0.3, 0.3),
+      vy: rand(-0.6, -0.15),
+      r: rand(1, 3),
+      a: rand(0.1, 0.6),
+      color: Math.random() < 0.5 ? '#8a2be2' : '#00d4ff',
+      life: 1,
+    });
+  }
+
+  function draw() {
+    ctx.clearRect(0,0,W,H);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy;
+      p.life -= 0.004; p.a = p.life * 0.6;
+      if (p.life <= 0) { particles.splice(i,1); spawnParticle(); continue; }
+      ctx.save();
+      ctx.globalAlpha = p.a;
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ═══════════════════════════════════════════════════════
+//  BOOKSHELF
+// ═══════════════════════════════════════════════════════
+(function initBookshelf() {
+  const shelf = $('bookshelf');
+  const colors = ['#8a2be2','#00d4ff','#ff4466','#ffd700','#2aaa8a','#ff6644','#4466ff','#aa44ff','#ff44aa','#66ff88'];
+  const heights = [55,70,60,80,65,75,58,72,63,68];
+  for (let i = 0; i < 10; i++) {
+    const b = document.createElement('div');
+    b.className = 'book';
+    b.style.height = heights[i] + 'px';
+    b.style.background = `linear-gradient(180deg, ${colors[i]}, ${colors[i]}99)`;
+    b.style.border = `1px solid ${colors[i]}55`;
+    b.title = `책 ${i+1}`;
+    shelf.appendChild(b);
+  }
+})();
+
+// ═══════════════════════════════════════════════════════
+//  RIGHT MONITOR — EMAILS
+// ═══════════════════════════════════════════════════════
+(function initEmails() {
+  const screen = $('right-screen');
+  const emails = [
+    { sender:'팀장 김철수', preview:'내일 회의 자료 준비…', unread:true },
+    { sender:'HR 박민지',   preview:'복지 포인트 지급 안내', unread:true },
+    { sender:'IT 지원팀',   preview:'시스템 점검 완료됨', unread:false },
+    { sender:'CEO 이준호',  preview:'올해 목표 달성 축하…', unread:false },
+    { sender:'AI 비서',     preview:'스케줄 업데이트 완료', unread:true },
+  ];
+  emails.forEach(e => {
+    const div = document.createElement('div');
+    div.className = 'email-item';
+    div.innerHTML = `
+      <div class="email-dot ${e.unread?'unread':'read'}"></div>
+      <div>
+        <span class="email-sender">${e.sender}</span>
+        <span class="email-preview">${e.preview}</span>
+      </div>`;
+    screen.appendChild(div);
+  });
+})();
+
+// ═══════════════════════════════════════════════════════
+//  AI CHAT MESSAGES
+// ═══════════════════════════════════════════════════════
+const chatMessages = [
+  { role:'ai',   text:'안녕하세요, 사장님 👋' },
+  { role:'user', text:'오늘 일정 알려줘' },
+  { role:'ai',   text:'14시 팀 미팅이 있어요' },
+  { role:'user', text:'알림 설정해줘' },
+  { role:'ai',   text:'알림을 설정했습니다 ✓' },
+  { role:'ai',   text:'생산성 94% — 최고예요!' },
+  { role:'user', text:'보고서 요약해줘' },
+  { role:'ai',   text:'지금 분석 중입니다…' },
+];
+let chatIdx = 0;
+const chatBox = $('ai-chat-box');
+
+function addChatLine() {
+  if (chatIdx >= chatMessages.length) { chatIdx = 0; chatBox.innerHTML = ''; }
+  const msg = chatMessages[chatIdx++];
+  const div = document.createElement('div');
+  div.className = `chat-line ${msg.role}`;
+  div.style.animationDelay = '0s';
+  div.innerHTML = `<span class="label">${msg.role==='ai'?'AI':'ME'}</span><span>${msg.text}</span>`;
+  chatBox.appendChild(div);
+  if (chatBox.children.length > 5) chatBox.removeChild(chatBox.firstChild);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+addChatLine();
+setInterval(addChatLine, 2200);
+
+// ═══════════════════════════════════════════════════════
+//  HOLOGRAM — SPEECH BUBBLE
+// ═══════════════════════════════════════════════════════
+const holoWrap = $('hologram-wrap');
+const bubble   = $('speech-bubble');
+const bubText  = $('bubble-text');
+const aiLines  = [
+  '안녕하세요, 사장님! 오늘 일정을 알려드릴게요.',
+  '현재 생산성 지수 94% — 훌륭합니다! 🎉',
+  '14시에 팀 미팅이 예정되어 있습니다.',
+  'GPU 사용률이 높습니다. 확인하시겠어요?',
+  '새 이메일 3통이 도착했습니다.',
+  '오늘도 최고의 하루 되세요! ✨',
+];
+let aiIdx = 0;
+let bubbleTimer;
+
+holoWrap.addEventListener('click', () => {
+  bubText.textContent = aiLines[aiIdx++ % aiLines.length];
+  bubble.classList.add('visible');
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => bubble.classList.remove('visible'), 4000);
+});
+
+// Auto show bubble periodically
+setInterval(() => {
+  bubText.textContent = aiLines[aiIdx++ % aiLines.length];
+  bubble.classList.add('visible');
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => bubble.classList.remove('visible'), 3500);
+}, 12000);
+
+// ═══════════════════════════════════════════════════════
+//  TOAST NOTIFICATIONS
+// ═══════════════════════════════════════════════════════
+const toastEl  = $('toast');
+const toastMsg = $('toast-msg');
+const toasts = [
+  '📬 새 이메일 3통이 도착했습니다.',
+  '⏰ 14:00 팀 미팅 15분 전입니다.',
+  '🤖 AI 비서가 보고서를 완성했습니다.',
+  '🌟 오늘의 목표 90% 달성했습니다!',
+  '💡 집중 모드를 시작하겠습니까?',
+];
+let toastIdx = 0;
+
+function showToast(msg) {
+  toastMsg.textContent = msg;
+  toastEl.classList.add('show');
+  setTimeout(() => toastEl.classList.remove('show'), 4000);
+}
+setTimeout(() => showToast(toasts[toastIdx++ % toasts.length]), 3000);
+setInterval(() => showToast(toasts[toastIdx++ % toasts.length]), 15000);
+
+// ═══════════════════════════════════════════════════════
+//  HUD LIVE UPDATE
+// ═══════════════════════════════════════════════════════
+setInterval(() => {
+  $('hud-temp').textContent = (21 + rand(-1.5, 1.5)).toFixed(1) + '°C';
+  $('hud-prod').textContent = randInt(88, 98) + '%';
+}, 4000);
+
+// ═══════════════════════════════════════════════════════
+//  TOOLTIP
+// ═══════════════════════════════════════════════════════
+const tooltip = $('tooltip');
+const tipTargets = [
+  { el: $('mon-left'),   text: '📊 시스템 메트릭 모니터' },
+  { el: $('mon-center'), text: '🖥️ 메인 모니터 — 클릭하면 전체화면' },
+  { el: $('mon-right'),  text: '📧 받은 편지함 모니터' },
+  { el: $('mouse'),      text: '🖱️ RGB 마우스' },
+  { el: $('coffee'),     text: '☕ 오늘의 커피 — 에너지 충전 중!' },
+  { el: $('keyboard'),   text: '⌨️ RGB 기계식 키보드' },
+  { el: $('holoWrap'),   text: '🤖 AI 비서 — 클릭해 대화하세요' },
+];
+
+tipTargets.forEach(({ el, text }) => {
+  if (!el) return;
+  el.addEventListener('mouseenter', e => {
+    tooltip.textContent = text;
+    tooltip.classList.add('show');
+  });
+  el.addEventListener('mousemove', e => {
+    tooltip.style.left = (e.clientX + 14) + 'px';
+    tooltip.style.top  = (e.clientY - 28) + 'px';
+  });
+  el.addEventListener('mouseleave', () => tooltip.classList.remove('show'));
+});
+
+// hologram tooltip manually
+holoWrap.addEventListener('mouseenter', e => {
+  tooltip.textContent = '🤖 AI 비서 — 클릭해 대화하세요';
+  tooltip.classList.add('show');
+});
+holoWrap.addEventListener('mousemove', e => {
+  tooltip.style.left = (e.clientX + 14) + 'px';
+  tooltip.style.top  = (e.clientY - 28) + 'px';
+});
+holoWrap.addEventListener('mouseleave', () => tooltip.classList.remove('show'));
+
+// ═══════════════════════════════════════════════════════
+//  COFFEE CLICK
+// ═══════════════════════════════════════════════════════
+$('coffee').addEventListener('click', () => showToast('☕ 커피 한 모금! 집중력 +10% '));
+
+// ═══════════════════════════════════════════════════════
+//  METRIC BARS LIVE
+// ═══════════════════════════════════════════════════════
+const barFills = document.querySelectorAll('.bar-fill');
+const barVals  = document.querySelectorAll('.bar-val');
+const targets  = [72, 54, 89, 33];
+const current  = [...targets];
+
+setInterval(() => {
+  barFills.forEach((fill, i) => {
+    current[i] = Math.max(10, Math.min(99, current[i] + rand(-5, 5)));
+    const v = Math.round(current[i]);
+    fill.style.width = v + '%';
+    barVals[i].textContent = v + '%';
+  });
+}, 2000);
+</script>
+</body>
+</html>
